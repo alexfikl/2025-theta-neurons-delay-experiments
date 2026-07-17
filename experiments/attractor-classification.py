@@ -124,21 +124,21 @@ def tuple_string(tup):
     return rf"$({tup[0]},{tup[1]},{tup[2]})$"
 
 
-def type1_SN_curve(num=8000):  # noqa: N802
+def type1_SN_curve(num=8000):  # ruff:ignore[invalid-function-name]
     c = np.linspace(-0.999999, 0.999999, num)
     kappa = -1.0 / ((1.0 - c) * (1.0 + c) ** 2)
     eta = c * (c - 1.0) / (1.0 + c) ** 2
     return kappa, eta
 
 
-def type2_SN_curve(num=8000):  # noqa: N802
+def type2_SN_curve(num=8000):  # ruff:ignore[invalid-function-name]
     z = np.linspace(-0.999999, 0.999999, num)
     kappa = 4.0 * (1.0 - z) / ((1.0 + z) ** 3 * (2.0 - z))
     eta = -((1.0 - z) ** 2 * (z**2 - 3.0 * z + 4.0)) / ((1.0 + z) ** 3 * (2.0 - z))
     return kappa, eta
 
 
-def type1_Hopf_curves_fixed_tau(tau, nmax=12, m=4000):  # noqa: N802
+def type1_Hopf_curves_fixed_tau(tau, nmax=12, m=4000):  # ruff:ignore[invalid-function-name]
     curves = []
     eps = 1e-4
     for n in range(nmax + 1):
@@ -180,10 +180,10 @@ def type1_Hopf_curves_fixed_tau(tau, nmax=12, m=4000):  # noqa: N802
     return curves
 
 
-def type2_Hopf_curves_fixed_tau(tau, nmax=18, m=7000):  # noqa: N802
+def type2_Hopf_curves_fixed_tau(tau, nmax=18, m=7000):  # ruff:ignore[invalid-function-name]
     curves = []
     z = np.linspace(-0.999999, 0.999999, m)
-    I = 1.5 - 2.0 * z + 0.5 * z**2  # noqa: E741
+    I = 1.5 - 2.0 * z + 0.5 * z**2  # ruff:ignore[ambiguous-variable-name]
     for n in range(1, nmax + 1):
         base = 4.0 * ((1.0 - z) / (1.0 + z)) ** 2 - (n**2) * np.pi**2 / tau**2
         denom = (1.0 - z**2) * (2.0 - z)

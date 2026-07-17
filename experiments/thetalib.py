@@ -44,7 +44,7 @@ def distinct_real_roots_in_open_interval(
     return np.array(merged, dtype=float)
 
 
-def Pprime(kappa, eta, c):  # noqa: N802
+def Pprime(kappa, eta, c):  # ruff:ignore[invalid-function-name]
     return 3.0 * kappa * c**2 - 2.0 * kappa * c + (eta - kappa - 1.0)
 
 
@@ -88,7 +88,7 @@ def first_tau_and_l1_type1_dirac(kappa, eta):
         A12 = -2.0 * kappa * (2.0 * c + 1.0) * (1.0 - c) * s
         A03 = 2.0 * kappa * (1.0 + c) * (4.0 * c - 1.0) * s
 
-        def Delta(lam, alpha=alpha, beta=beta, tau_c=tau_c):  # noqa: N802
+        def Delta(lam, alpha=alpha, beta=beta, tau_c=tau_c):  # ruff:ignore[invalid-function-name]
             return lam - alpha - beta * np.exp(-tau_c * lam)
 
         # Quadratic center-manifold coefficients
@@ -133,7 +133,7 @@ def type2_equilibrium_roots(kappa, eta):
     return distinct_real_roots_in_open_interval(coeffs)
 
 
-def Fprime_type2(kappa, z):  # noqa: N802
+def Fprime_type2(kappa, z):  # ruff:ignore[invalid-function-name]
     return kappa * (2.0 - z) - 4.0 * (1.0 - z) / (1.0 + z) ** 3
 
 
@@ -158,15 +158,15 @@ def d0_d1_from_center(kappa, eta):
     return zeta, d0, d1
 
 
-def B_apply(B, X, Y):  # noqa: N802
+def B_apply(B, X, Y):  # ruff:ignore[invalid-function-name]
     return np.einsum("aij,i,j->a", B, X, Y)
 
 
-def C_apply(C, X, Y, Z):  # noqa: N802
+def C_apply(C, X, Y, Z):  # ruff:ignore[invalid-function-name]
     return np.einsum("aijk,i,j,k->a", C, X, Y, Z)
 
 
-def BC_tensors(zeta, kappa):  # noqa: N802
+def BC_tensors(zeta, kappa):  # ruff:ignore[invalid-function-name]
     z = zeta
     k = kappa
 
@@ -208,7 +208,7 @@ def BC_tensors(zeta, kappa):  # noqa: N802
         (1, 3, 0, 3, -k * (z + 1.0)),
         (1, 3, 3, 0, -k * (z + 1.0)),
     ]
-    for comp, i, j, l, val in entries:  # noqa: E741
+    for comp, i, j, l, val in entries:  # ruff:ignore[ambiguous-variable-name]
         C[comp, i, j, l] = val
 
     return B, C

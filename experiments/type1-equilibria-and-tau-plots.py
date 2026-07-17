@@ -74,7 +74,7 @@ def distinct_real_roots_in_open_interval(
     return np.array(merged, dtype=float)
 
 
-def Pprime(kappa, eta, c):  # noqa: N802
+def Pprime(kappa, eta, c):  # ruff:ignore[invalid-function-name]
     """
     Derivative of the type 1 cubic
     P(c)=kappa c^3 - kappa c^2 + (eta-kappa-1)c + (eta+kappa+1).

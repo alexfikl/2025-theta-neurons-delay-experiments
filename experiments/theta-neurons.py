@@ -565,7 +565,7 @@ def project_regions(
 
     for p2, v1, v2 in ridges[p1]:
         if v2 < 0:
-            v1, v2 = v2, v1  # noqa: PLW2901
+            v1, v2 = v2, v1  # ruff:ignore[redefined-loop-name]
 
         if v1 >= 0:
             continue
@@ -1030,7 +1030,7 @@ def plot_trajectory_slices(
             ax.add_patch(circle)
 
             # scale time axis to fit between the slices
-            if stype == SolutionType.Cycle:  # noqa: SIM108
+            if stype == SolutionType.Cycle:  # ruff:ignore[if-else-block-instead-of-if-exp]
                 # scale time logarithmically in [0, 1]
                 to = np.log(ts + 3.0e-16)
             else:
