@@ -1231,8 +1231,8 @@ def run_simulation(
         points=points,
         ts=sgs.ts,
         zs=sgs.zs,
-        groups=sgs.groups,  # ty: ignore[invalid-argument-type]
-        param=param,  # ty: ignore[invalid-argument-type]
+        groups=sgs.groups,
+        param=param,
         tau=model.h.tau,  # ty: ignore[unresolved-attribute]
     )
 
