@@ -26,7 +26,7 @@ matplotlib==3.11.0
     # via theta-neurons (pyproject.toml)
 mdurl==0.1.2
     # via markdown-it-py
-numpy==2.4.6
+numpy==2.4.6 ; python_full_version < '3.12'
     # via
     #   theta-neurons (pyproject.toml)
     #   chspy
@@ -36,11 +36,21 @@ numpy==2.4.6
     #   matplotlib
     #   orbitkit
     #   scipy
-orbitkit @ git+https://github.com/alexfikl/orbitkit.git@378524fea799b1d44cef9999399c622f4d2513dd#egg=orbitkit
+numpy==2.5.1 ; python_full_version >= '3.12'
+    # via
+    #   theta-neurons (pyproject.toml)
+    #   chspy
+    #   contourpy
+    #   jitcdde
+    #   jitcxde-common
+    #   matplotlib
+    #   orbitkit
+    #   scipy
+orbitkit @ git+https://github.com/alexfikl/orbitkit.git@de89d526afd1f08a5db85aca7e602f7a46c40765#egg=orbitkit
     # via theta-neurons (pyproject.toml)
 packaging==26.2
     # via matplotlib
-pillow==12.2.0
+pillow==12.3.0
     # via matplotlib
 pygments==2.20.0
     # via rich
@@ -52,11 +62,15 @@ rich==15.0.0
     # via
     #   theta-neurons (pyproject.toml)
     #   orbitkit
-scipy==1.17.1
+scipy==1.17.1 ; python_full_version < '3.12'
     # via
     #   theta-neurons (pyproject.toml)
     #   orbitkit
-setuptools==82.0.1
+scipy==1.18.0 ; python_full_version >= '3.12'
+    # via
+    #   theta-neurons (pyproject.toml)
+    #   orbitkit
+setuptools==83.0.0
     # via jitcxde-common
 six==1.17.0
     # via python-dateutil
