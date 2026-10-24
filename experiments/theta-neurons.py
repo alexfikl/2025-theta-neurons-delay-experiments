@@ -479,7 +479,7 @@ DEFAULT_COLORS = {
 }
 
 ProjectCallable: TypeAlias = (
-    "Callable[[Array2D[np.floating[Any]]], Array1D[np.floating[Any]]]"
+    "Callable[[Array2D[np.floating[Any]]], Array2D[np.floating[Any]]]"
 )
 
 
@@ -498,7 +498,7 @@ def index_to_color_map(
             color = DEFAULT_COLORS[stype, 1 - sindex]
 
         for i in grp.indices:
-            index_to_color[i] = color
+            index_to_color[int(i)] = color
 
     return index_to_color
 
@@ -527,7 +527,7 @@ def add_fixed_points(ax: mp.Axes, sgs: SolutionGroups, fp: FixedPoints) -> None:
 
 
 def clip_vertex_to_disk(
-    x: Array2D[np.floating[Any]], radius: float = 1.0
+    x: Array2D[np.floating[Any]], /, *, radius: float = 1.0
 ) -> Array2D[np.floating[Any]]:
     r = la.norm(x, ord=2)
     if r <= radius:
@@ -537,7 +537,7 @@ def clip_vertex_to_disk(
 
 
 def clip_vertex_to_square(
-    x: Array2D[np.floating[Any]], radius: float = 1.5 * np.sqrt(2.0)
+    x: Array2D[np.floating[Any]], /, *, radius: float = 1.5 * np.sqrt(2.0)
 ) -> Array2D[np.floating[Any]]:
     s = radius / np.sqrt(2.0)
     if -s <= x[0] <= s and -s <= x[1] <= s:
@@ -741,7 +741,7 @@ def plot_regions_imshow(
     for stype, sindex, grp in sgs.items():
         label = color_keys.index((stype, sindex))
         for i in grp.indices:
-            index_to_label[i] = label
+            index_to_label[int(i)] = label
 
     # (N, 2) array of simulation starting points and their integer labels
     sim_points = np.vstack([zs[:, 0].real, zs[:, 0].imag]).T
@@ -1195,7 +1195,7 @@ def run_simulation(
 
     with tictoc("solve equations"):
         if max_workers <= 1:
-            results = [worker(p) for p in iter(points)]
+            results = [worker(p) for p in iter(points)]  # ty: ignore[invalid-argument-type]
         else:
             with ProcessPoolExecutor(max_workers=max_workers) as executor:
                 # NOTE: all runs use the same time steps
