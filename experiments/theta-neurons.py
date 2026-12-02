@@ -1233,7 +1233,7 @@ def run_simulation(
         zs=sgs.zs,
         groups=sgs.groups,
         param=param,
-        tau=model.h.tau,  # ty: ignore[unresolved-attribute]
+        tau=model.h.tau,  # ty: ignore[missing-attribute]
     )
 
     try:
