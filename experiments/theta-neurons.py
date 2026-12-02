@@ -7,7 +7,7 @@ import enum
 import logging
 import multiprocessing
 import pathlib
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, TypeAlias
 
 import numpy as np
@@ -17,6 +17,7 @@ from scipy.spatial import Voronoi
 
 import orbitkit.symbolic.primitives as sym
 from orbitkit.codegen.jitcdde import JiTCDDECompiledCode, JiTCDDETarget
+from orbitkit.codegen.jitcode import JiTCODECompiledCode, JiTCODETarget
 from orbitkit.models.theta import FixedPoints, ThetaModel, find_fixed_points
 from orbitkit.utils import slugify
 from orbitkit.visualization import figure, rgbf_lerp_p, set_plotting_defaults
@@ -26,6 +27,7 @@ if TYPE_CHECKING:
 
     import matplotlib.pyplot as mp
 
+    from orbitkit.models import Model
     from orbitkit.typing import Array1D, Array2D
 
 log = logging.getLogger("theta")
@@ -43,6 +45,9 @@ set_recommended_matplotlib()
 
 
 # {{{ settings
+
+
+KERNELS = frozenset({"dirac", "weakgamma", "stronggamma"})
 
 
 @dataclass(frozen=True)
@@ -64,6 +69,20 @@ class ParameterSet:
     where the angles are given in degrees (not radians).
     """
 
+    kernel: str
+    """The delay kernel used in the simulations."""
+
+
+def make_kernel(name: str, tau: Any) -> sym.DelayKernel:
+    if name == "dirac":
+        return sym.DiracDelayKernel(tau)
+    elif name == "weakgamma":
+        return sym.WeakGammaDelayKernel(1 / tau)
+    elif name == "stronggamma":
+        return sym.StrongGammaDelayKernel(2 / tau)
+    else:
+        raise ValueError(f"unknown delay kernel: {name!r}")
+
 
 @dataclass(frozen=True)
 class Settings:
@@ -79,6 +98,7 @@ def parse_settings(
     select: Sequence[str] | None = None,
     tau: float | None = None,
     npoints: int | None = None,
+    kernel: str | None = None,
 ) -> Settings:
     import tomllib
 
@@ -104,6 +124,23 @@ def parse_settings(
 
         if any(tau < 0.0 for tau in taus):
             raise ValueError(f"{filename.name}: params.{name}: taus must be positive")
+
+        # kernel
+        s_kernel = kernel if kernel is not None else param.get("kernel", "dirac")
+        if not isinstance(s_kernel, str):
+            raise ValueError(f"{filename.name}: params.{name}: kernel is not a string")
+
+        if s_kernel not in KERNELS:
+            raise ValueError(
+                f"{filename.name}: params.{name}: unknown kernel '{s_kernel}' "
+                f"(expected one of {sorted(KERNELS)})"
+            )
+
+        if s_kernel != "dirac" and any(tau <= 0.0 for tau in taus):
+            raise ValueError(
+                f"{filename.name}: params.{name}: tau = 0.0 is not supported "
+                f"for kernel '{s_kernel}' (use the dirac kernel instead)"
+            )
 
         # kappa
         s_kappa = param.get("kappa")
@@ -175,6 +212,7 @@ def parse_settings(
             tfinal=s_tfinal,
             npoints_per_sector=tuple(npoints_per_sector),
             sectors=tuple(sectors),
+            kernel=s_kernel,
         )
 
     return Settings(filename=filename, params=params)
@@ -190,22 +228,34 @@ def generate_code(
     model: ThetaModel,
     *,
     module_location: pathlib.Path,
-    max_delay: float = 0.0,
-) -> JiTCDDECompiledCode:
+) -> JiTCDDECompiledCode | JiTCODECompiledCode:
+    from orbitkit.models import transform_distributed_delay_model
+
     log.info("Model: %s", type(model))
     log.info("Equations:\n%s", model)
 
-    # codegen
-    target = JiTCDDETarget()
-    code = target.generate_model_code(model, model.n)
-    integrator = target.compile(code, module_location=module_location)
+    # NOTE: distributed delay kernels are replaced by auxiliary ODEs using the
+    # linear chain trick. The resulting model can be integrated with JiTCODE,
+    # while the Dirac kernel keeps using JiTCDDE.
+    ext_model = transform_distributed_delay_model(model, model.n)
+    log.info("Transformed model:\n%s", ext_model)
 
-    return integrator
+    # codegen
+    if isinstance(model.h, sym.DiracDelayKernel):
+        target = JiTCDDETarget()
+        code = target.generate_model_code(ext_model, model.n)
+        return target.compile(code, module_location=module_location)
+    elif isinstance(model.h, sym.GammaDelayKernel):
+        target = JiTCODETarget()
+        code = target.generate_model_code(ext_model, model.n)
+        return target.compile(code, module_location=module_location, max_step=0.01)
+    else:
+        raise TypeError(f"unsupported kernel: {type(model.h)}")
 
 
 def solve_ivp(
-    code: JiTCDDECompiledCode,
-    model: ThetaModel,
+    code: JiTCDDECompiledCode | JiTCODECompiledCode,
+    model: Model,
     z0: Array1D[np.complexfloating[Any]],
     *,
     tspan: tuple[float, float],
@@ -216,23 +266,35 @@ def solve_ivp(
     if code.module_location is not None and not code.module_location.exists():
         raise FileNotFoundError(code.module_location)
 
+    from orbitkit.models import (
+        ExtendedLinearChainTrickModel,
+        constant_past_initial_conditions,
+    )
     from orbitkit.utils import TicTocTimer
 
     log.setLevel(logging.INFO)
     timer = TicTocTimer()
     timer.tic()
 
-    eta = model.eta
+    base_model = (
+        model.inner if isinstance(model, ExtendedLinearChainTrickModel) else model
+    )
+    assert isinstance(base_model, ThetaModel)
+
+    eta = base_model.eta
     assert isinstance(eta, (int, float, np.floating))
-    kappa = model.kappa
+    kappa = base_model.kappa
     assert isinstance(kappa, (int, float, np.floating))
-    tau = model.h.avg
+    tau = base_model.h.avg
     assert isinstance(tau, (int, float, np.floating))
 
     # {{{ compile and set parameters
 
     code.reset()
-    y0 = np.hstack([z0.real, z0.imag])
+    y0 = constant_past_initial_conditions(
+        model,
+        {"z_re": np.array([z0.real]), "z_im": np.array([z0.imag])},
+    )
 
     code.set_initial_conditions(y0, tspan[0])
     code.set_parameters(eta=eta, kappa=kappa, tau=tau)
@@ -240,7 +302,8 @@ def solve_ivp(
     # NOTE: using adjust_diff seems to give results a lot closer some literature.
     # Maybe that's what MATLAB uses as well? Or similar at least..
     # code.step_on_discontinuities()
-    code.adjust_diff()
+    if isinstance(code, JiTCDDECompiledCode):
+        code.adjust_diff()
 
     # }}}
 
@@ -272,8 +335,8 @@ def solve_ivp(
     timer.toc()
     log.info(
         "Solved at (kappa, eta) = (%+.3f, %+.3f) for z0 = %+.5f%+.5fj: %s",
-        model.kappa,
-        model.eta,
+        base_model.kappa,
+        base_model.eta,
         z0.real,
         z0.imag,
         timer,
@@ -1119,8 +1182,8 @@ def plot_trajectory_slices(
 
 def run_simulation(
     outfile: pathlib.Path,
-    code: JiTCDDECompiledCode,
-    model: ThetaModel,
+    code: JiTCDDECompiledCode | JiTCODECompiledCode,
+    model: Model,
     param: ParameterSet,
     *,
     rng: np.random.Generator | None = None,
@@ -1176,10 +1239,17 @@ def run_simulation(
     from concurrent.futures import ProcessPoolExecutor
     from functools import partial
 
+    from orbitkit.models import ExtendedLinearChainTrickModel
+
     log.info("Parameters: %s", param)
     log.info("Time span: [0.0, %g]", param.tfinal)
 
-    zfp = find_fixed_points(model)
+    base_model = (
+        model.inner if isinstance(model, ExtendedLinearChainTrickModel) else model
+    )
+    assert isinstance(base_model, ThetaModel)
+
+    zfp = find_fixed_points(base_model)
     log.info("Roots: Type1: %s", [f"{complex(fp):g}" for fp in zfp.on_circle])
     log.info("       Type2: %s", [f"{complex(fp):g}" for fp in zfp.in_disk])
 
@@ -1233,7 +1303,8 @@ def run_simulation(
         zs=sgs.zs,
         groups=sgs.groups,
         param=param,
-        tau=model.h.tau,  # ty: ignore[missing-attribute]
+        tau=float(base_model.h.avg),  # ty: ignore[invalid-argument-type]
+        kernel=param.kernel,
     )
 
     try:
@@ -1302,46 +1373,66 @@ def main(
 
     import tempfile
 
-    rng = np.random.default_rng(seed=42)
-    model = ThetaModel(
-        kappa=sym.Variable("kappa"),
-        eta=sym.Variable("eta"),
-        h=sym.DiracDelayKernel(sym.Variable("tau")),
-    )
+    from orbitkit.models import transform_distributed_delay_model
 
-    # NOTE: we try to use (eta, kappa, tau) as symbolic parameters, so we only
-    # compile the module once. However, the tau=0.0 case does not work for jitcdde
-    # in this setup because it tries to interpolate the past on like [0, 0] and
-    # fails. To work around that, we create a hardcoded tau=0.0 module and it all
-    # works nicely.
-    # FIXME: Not clear that this actually saves that much, since compilation should
-    # be rather quick regardless. Would be nice to benchmark a bit..
-    code_dde = generate_code(
-        model,
-        module_location=pathlib.Path(tempfile.gettempdir()) / "jitcdde_theta_tau.so",
-    )
-    code_ode = generate_code(
-        replace(model, h=sym.DiracDelayKernel(0.0)),
-        module_location=pathlib.Path(tempfile.gettempdir()) / "jitcode_theta_tau0.so",
-    )
+    rng = np.random.default_rng(seed=42)
+    codes: dict[tuple[str, bool], JiTCDDECompiledCode | JiTCODECompiledCode] = {}
+
+    def get_model_and_code(
+        kernel_name: str,
+        kappa: float,
+        eta: float,
+        tau: float,
+    ) -> tuple[Model, JiTCDDECompiledCode | JiTCODECompiledCode]:
+        # construct model
+        zero_delay = tau <= 0.0
+        if zero_delay:
+            kernel = code_kernel = sym.DiracDelayKernel(0.0)
+        else:
+            kernel = make_kernel(kernel_name, tau)
+            code_kernel = make_kernel(kernel_name, sym.Variable("tau"))
+
+        model = ThetaModel(kappa=kappa, eta=eta, h=kernel)
+        ext_model = transform_distributed_delay_model(model, model.n)
+
+        # retrieve cached code
+        key = (kernel_name, zero_delay)
+        if key in codes:
+            return ext_model, codes[key]
+
+        prefix = "jitcdde" if kernel_name == "dirac" else "jitcode"
+        suffix = "tau0" if zero_delay else "tau"
+        module_location = (
+            pathlib.Path(tempfile.gettempdir())
+            / f"{prefix}_theta_{kernel_name}_{suffix}.so"
+        )
+
+        code_model = ThetaModel(
+            kappa=sym.Variable("kappa"),
+            eta=sym.Variable("eta"),
+            h=code_kernel,
+        )
+        codes[key] = generate_code(code_model, module_location=module_location)
+
+        return ext_model, codes[key]
 
     ret = 0
     for name, param in settings.params.items():
         for tau in param.taus:
             log.info("=" * 75)
-            log.info("[%s] tau = %g", name, tau)
+            log.info("[%s] tau = %g (kernel = %s)", name, tau, param.kernel)
             log.info("=" * 75)
-            runfile = outfile.with_stem(slugify(f"{outfile.stem}-{name}-{tau:.3f}"))
 
-            model = ThetaModel(
-                kappa=param.kappa,
-                eta=param.eta,
-                h=sym.DiracDelayKernel(tau),
-            )
+            stem = f"{outfile.stem}-{name}-{tau:.3f}"
+            if param.kernel != "dirac":
+                stem = f"{stem}-{param.kernel}"
+            runfile = outfile.with_stem(slugify(stem))
+
+            model, code = get_model_and_code(param.kernel, param.kappa, param.eta, tau)
 
             ret += run_simulation(
                 runfile,
-                code_dde if tau > 0 else code_ode,
+                code,
                 model,
                 param,
                 rng=rng,
@@ -1358,11 +1449,9 @@ def main(
             # NOTE: memory seems to be exploding (mainly when plotting, yey matplotlib)
             gc.collect()
 
-    if code_dde.module_location is not None and code_dde.module_location.exists():
-        code_dde.module_location.unlink()
-
-    if code_ode.module_location is not None and code_ode.module_location.exists():
-        code_ode.module_location.unlink()
+    for code in codes.values():
+        if code.module_location is not None and code.module_location.exists():
+            code.module_location.unlink()
 
     return ret
 
@@ -1402,10 +1491,19 @@ def visualize(
     else:
         tau = data["tau"]
 
+    if "kernel" in data:
+        kernel = data["kernel"][()]
+    else:
+        kernel = getattr(param, "kernel", "dirac")
+
+    if kernel != "dirac" and tau <= 0.0:
+        log.error("tau = 0.0 is not supported for kernel '%s'.", kernel)
+        return 1
+
     model = ThetaModel(
         kappa=param.kappa,
         eta=param.eta,
-        h=sym.DiracDelayKernel(tau),
+        h=make_kernel(kernel, tau),
     )
     zfp = find_fixed_points(model)
 
@@ -1490,6 +1588,13 @@ if __name__ == "__main__":
         default=None,
         help="Delay used in the equation (overwrites parameter file)",
     )
+    parser.add_argument(
+        "-k",
+        "--kernel",
+        choices=sorted(KERNELS),
+        default=None,
+        help="Delay kernel used in the equation (overwrites parameter file)",
+    )
     parser.add_argument("--visualize", action="store_true")
     parser.add_argument("--regions", action="store_true")
     parser.add_argument("--imshow", action="store_true")
@@ -1541,6 +1646,7 @@ if __name__ == "__main__":
                 select=args.select,
                 tau=args.tau,
                 npoints=args.npoints,
+                kernel=args.kernel,
             )
         except ValueError as exc:
             log.error("Parsing settings failed: %s.", exc, exc_info=exc)
