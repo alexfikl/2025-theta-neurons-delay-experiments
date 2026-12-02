@@ -296,14 +296,18 @@ def solve_ivp(
         {"z_re": np.array([z0.real]), "z_im": np.array([z0.imag])},
     )
 
-    code.set_initial_conditions(y0, tspan[0])
-    code.set_parameters(eta=eta, kappa=kappa, tau=tau)
-
-    # NOTE: using adjust_diff seems to give results a lot closer some literature.
-    # Maybe that's what MATLAB uses as well? Or similar at least..
-    # code.step_on_discontinuities()
     if isinstance(code, JiTCDDECompiledCode):
+        # FIXME: these are annoyingly reversed between jitcdde and jitcode
+        code.set_initial_conditions(y0, tspan[0])
+        code.set_parameters(eta=eta, kappa=kappa, tau=tau)
+
+        # NOTE: using adjust_diff seems to give results a lot closer some
+        # literature. Maybe that's what MATLAB uses as well? Or similar at least..
+        # code.step_on_discontinuities()
         code.adjust_diff()
+    else:
+        code.set_parameters(eta=eta, kappa=kappa, tau=tau)
+        code.set_initial_conditions(y0, tspan[0])
 
     # }}}
 
