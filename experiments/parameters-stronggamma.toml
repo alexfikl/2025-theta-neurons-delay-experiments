@@ -1,7 +1,7 @@
 [params.stronggamma1]
-descr = "strong Gamma, type 1 instability interval"
+descr = "strong Gamma, shorter instability interval"
 kernel = "stronggamma"
-kappa = 9.0
-eta = -4.5
-taus = [0.25, 1.5, 5.0]
-tfinal = 500.0
+kappa = 8.5
+eta = -9.5
+taus = [0.3, 1.0, 1.8]
+tfinal = 1500.0
