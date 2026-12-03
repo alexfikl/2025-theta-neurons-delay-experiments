@@ -1,0 +1,73 @@
+# Figure 3 from https://doi.org/10.3390/math10183245
+
+[params.run00]
+kappa = -2.0
+eta = 0.5
+taus = 0.0
+tfinal = 50.0
+
+[params.run01]
+kappa = -1.38628
+eta = 0.5
+taus = 0.0
+tfinal = 150.0
+
+[params.run02]
+kappa = 2.0
+eta = 0.5
+taus = 0.0
+tfinal = 50.0
+
+[params.run10]
+kappa = 2.0
+eta = 0.0
+taus = 0.0
+tfinal = 50.0
+
+[params.run11]
+kappa = 2.0
+eta = -0.5
+taus = 0.0
+tfinal = 50.0
+
+[params.run12]
+kappa = 0.8334
+eta = -0.5
+taus = 0.0
+tfinal = 50.0
+
+[params.run20]
+kappa = -2.0
+eta = -0.5
+taus = 0.0
+tfinal = 50.0
+
+[params.run21]
+kappa = -2.0
+eta = -0.03611
+taus = 0.0
+tfinal = 150.0
+
+[params.run22]
+kappa = -2.0
+eta = -0.03
+taus = 0.0
+tfinal = 150.0
+
+[params.run30]
+kappa = -2.0
+eta = 0.0
+taus = 0.0
+tfinal = 150.0
+
+[params.run31]
+kappa = -2.0
+eta = 0.2
+taus = 0.0
+tfinal = 50.0
+
+[params.run32]
+kappa = 0.0
+eta = 0.0
+taus = 0.0
+tfinal = 250.0
