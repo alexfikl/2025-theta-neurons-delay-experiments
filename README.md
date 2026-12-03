@@ -51,6 +51,7 @@ just figure7
 just figure8
 just figure9
 just figure10
+just figure11
 ```
 to get all the figures. The runs for Figure 7-10 are significantly slower
 (10-15 min) than the rest, since they run actual simulations for thousands of

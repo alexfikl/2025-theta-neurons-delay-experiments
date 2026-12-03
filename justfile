@@ -134,8 +134,8 @@ figure10:
         --regions --trajectories \
         experiments/parameters-paper.toml
 
-[doc("Generate strong Gamma instability-interval plots")]
-stronggamma:
+[doc("Generate strong Gamma Figure 10 plots")]
+figure11:
     {{ PYTHON }} experiments/theta-neurons.py \
         --select stronggamma1 --npoints 4096 \
         --regions --trajectories \
