@@ -3,5 +3,5 @@ descr = "strong Gamma, shorter instability interval"
 kernel = "stronggamma"
 kappa = 8.5
 eta = -9.5
-taus = [0.3, 1.0, 1.8]
+taus = [0.3, 1.0, 1.7, 175625]
 tfinal = 1500.0
