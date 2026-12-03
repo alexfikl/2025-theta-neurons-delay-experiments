@@ -19,7 +19,9 @@ jitcdde==1.8.3
 jitcode==1.7.3
     # via theta-neurons (pyproject.toml)
 jitcxde-common==1.5.6
-    # via jitcdde
+    # via
+    #   jitcdde
+    #   jitcode
 kiwisolver==1.5.1
     # via matplotlib
 markdown-it-py==4.3.0
@@ -36,6 +38,7 @@ numpy==2.4.6 ; python_full_version < '3.12'
     #   chspy
     #   contourpy
     #   jitcdde
+    #   jitcode
     #   jitcxde-common
     #   matplotlib
     #   orbitkit
@@ -46,11 +49,12 @@ numpy==2.5.5 ; python_full_version >= '3.12'
     #   chspy
     #   contourpy
     #   jitcdde
+    #   jitcode
     #   jitcxde-common
     #   matplotlib
     #   orbitkit
     #   scipy
-orbitkit @ git+https://github.com/alexfikl/orbitkit.git@9fa6461b200f3db103231482d0a04b8c7a5bf15c#egg=orbitkit
+orbitkit @ git+https://github.com/alexfikl/orbitkit.git@7b0ac2de048ea43b9b7e2ad5b98aaba63dccc9e0#egg=orbitkit
     # via theta-neurons (pyproject.toml)
 packaging==26.4
     # via matplotlib
@@ -69,16 +73,19 @@ rich==15.0.0
 scipy==1.17.1 ; python_full_version < '3.12'
     # via
     #   theta-neurons (pyproject.toml)
+    #   jitcode
     #   orbitkit
 scipy==1.18.1 ; python_full_version >= '3.12'
     # via
     #   theta-neurons (pyproject.toml)
+    #   jitcode
     #   orbitkit
 setuptools==84.2.1
     # via jitcxde-common
 symengine==0.15.0
     # via
     #   jitcdde
+    #   jitcode
     #   jitcxde-common
 typing-extensions==4.16.0
     # via orbitkit
