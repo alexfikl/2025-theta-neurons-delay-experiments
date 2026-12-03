@@ -8,7 +8,7 @@ import logging
 import multiprocessing
 import pathlib
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, TypeAlias
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 import numpy.linalg as la
@@ -545,9 +545,7 @@ DEFAULT_COLORS = {
     (SolutionType.Cycle, 1): "#3A9FD8",
 }
 
-ProjectCallable: TypeAlias = (
-    "Callable[[Array2D[np.floating[Any]]], Array2D[np.floating[Any]]]"
-)
+type ProjectCallable = Callable[[Array2D[np.floating[Any]]], Array2D[np.floating[Any]]]
 
 
 def index_to_color_map(
@@ -616,8 +614,8 @@ def clip_vertex_to_square(
 def project_regions(
     vr: Voronoi,
     ridges: dict[int, list[tuple[int, int, int]]],
-    p1: int,
-    rindex: int,
+    p1: int | np.integer[Any],
+    rindex: int | np.integer[Any],
     *,
     project: ProjectCallable | None = None,
     radius: float = 2.0,
@@ -630,7 +628,7 @@ def project_regions(
     if len(vertices) == len(vr.regions[rindex]):
         return np.array(vertices)
 
-    for p2, v1, v2 in ridges[p1]:
+    for p2, v1, v2 in ridges[int(p1)]:
         if v2 < 0:
             v1, v2 = v2, v1  # ruff:ignore[redefined-loop-name]
 
@@ -1305,8 +1303,8 @@ def run_simulation(
         points=points,
         ts=sgs.ts,
         zs=sgs.zs,
-        groups=sgs.groups,
-        param=param,
+        groups=sgs.groups,  # ty: ignore[invalid-argument-type]
+        param=param,  # ty: ignore[invalid-argument-type]
         tau=float(base_model.h.avg),  # ty: ignore[invalid-argument-type]
         kernel=param.kernel,
     )
